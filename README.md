@@ -12,7 +12,7 @@ Domain-agnostic **Locks** layer. Version `0.1.0`. Stdlib only. Python ≥ 3.10.
 - **Depended on by.** alpha, beta and delta each pin it by git commit (stated in section 4; not re-checked here).
 - **Fail behavior.** Closed on bad config: unknown lock, empty or duplicate `required_keys`, bad `n` or unknown combination raise. A stale observation changes no state. State is in memory only, so a crash loses all lock state, and `evaluate` accepts any KeySet under any entity id (identity is the caller's). A lock that is already open reports no change when things get worse: when a second required Key appears on an open lock the result is `changed=False`, so a caller that reads `changed` as its escalation signal sees nothing new (EXECUTED 2026-11-17). Give each severity its own lock. Without `force=True`, a lock with `dwell_threshold` above 1 does not open on a first reading, and readings that alternate between present and absent never open it (EXECUTED 2026-11-17).
 
-Status: library, version 0.1.0, Apache-2.0. EXECUTED 2026-11-17 at `97f7899`, Python 3.13, in a fresh environment: `pip install -e ".[dev]" && pytest` gives 129 passed, 2 skipped (the two need CNS). With the `cns` extra installed and `ZETA_REQUIRE_CNS=1`, which is how CI's second job runs, 237 passed and none skipped. Not run: GitHub CI, Python 3.10 to 3.12.
+Status: library, version 0.1.0, Apache-2.0. EXECUTED 2026-12-09 at `7069e7f` (main), Python 3.13, in a fresh environment: `pip install -e ".[dev]" && pytest` gives 179 passed, 2 skipped (the two need CNS). With the `cns` extra installed (CNS v4.4.0) and `ZETA_REQUIRE_CNS=1`, which is how CI's second job runs, 287 passed and none skipped. The earlier record, 2026-11-17 at `97f7899`, was 129 passed, 2 skipped and 237 passed. Not run: GitHub CI, Python 3.10 to 3.12.
 
 ## 1. Pipeline Position & Role
 
@@ -59,6 +59,7 @@ zeta/locks.py       Combination, LockSpec, LockRegistry
 zeta/state.py       LockState, LockStateStore
 zeta/evaluator.py   LockEvaluator, LockResult
 zeta/signing.py     the lock-result signing slot (no key held here)
+zeta/cns_connector.py  the optional CNS connector (binding only; the one place that knows CNS exists)
 ```
 
 ## 3. What It Does NOT Do / Non-Goals
