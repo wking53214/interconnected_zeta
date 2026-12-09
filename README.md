@@ -95,7 +95,7 @@ Tests in `tests/`. Stdlib + pytest.
 - Fail-closed: unknown lock, empty `required_keys`, duplicate keys, illegal `n`, unknown combination → raise.
 - Unevaluated locks are not "closed"; they are unknown. β treats unknown as non-matching.
 - Determinism: same `(entity, keys, lock, timestamp, prior state)` → same `LockResult`.
-- Snapshot isolation: `snapshot()` is a deep copy of `LockState` objects.
+- Snapshot isolation: `snapshot()` is a per-object copy of `LockState` objects made with `dataclasses.replace` (not a deep copy); that is enough because every `LockState` field is an immutable value.
 - Duplicate `required_keys` rejected so N_OF_M cannot be double-counted.
 
 No guarantee of durability, cross-process agreement, or that an open lock means "allowed to act".
