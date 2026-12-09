@@ -14,6 +14,19 @@ Domain-agnostic **Locks** layer. Version `0.1.0`. Stdlib only. Python ≥ 3.10.
 
 Status: library, version 0.1.0, Apache-2.0. EXECUTED 2026-12-09 at `7069e7f` (main), Python 3.13, in a fresh environment: `pip install -e ".[dev]" && pytest` gives 179 passed, 2 skipped (the two need CNS). With the `cns` extra installed (CNS v4.4.0) and `ZETA_REQUIRE_CNS=1`, which is how CI's second job runs, 287 passed and none skipped. The earlier record, 2026-11-17 at `97f7899`, was 129 passed, 2 skipped and 237 passed. Not run: GitHub CI, Python 3.10 to 3.12.
 
+## Install, run and public API
+
+Not on PyPI. From a checkout (Python 3.10 or newer; stdlib only):
+
+```bash
+pip install -e ".[dev]" && pytest      # the optional CNS binding: pip install -e ".[cns]"
+python examples/pediatric_discharge.py # a worked example, prints each observation and each lock
+```
+
+The public API is what `zeta/__init__.py` exports: `Key`, `KeySet`, `Combination`, `LockSpec`, `LockRegistry`, `LockState`, `LockStateStore`, `LockResult`, `LockEvaluator`, and the signing helpers `LOCK_RESULT_SIGNATURE_DOMAIN`, `lock_result_signing_input`, `sign_lock_result`, `verify_lock_result_signature`. The CNS binding is `zeta.cns_connector`, imported on its own and not re-exported. A short example is under section 6.
+
+CI (`.github/workflows/ci.yml`) has two jobs on Python 3.10, 3.11, 3.12 and 3.13: the tests with zeta alone, and the tests with the `cns` extra installed and `ZETA_REQUIRE_CNS=1`, so a missing CNS fails instead of skipping.
+
 ## 1. Pipeline Position & Role
 
 **INTERLOCKS.** Second stage of the extracted decision spine.
