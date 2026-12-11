@@ -9,10 +9,10 @@ Domain-agnostic **Locks** layer. Version `0.1.0`. Stdlib only. Python ≥ 3.10.
 - **Owns.** Lock specs and state, the evaluator, and the CNS binding of a `LockResult` and a snapshot.
 - **Does not own.** Detecting Keys (alpha), decisions (beta), custody (delta), durability, or distributed agreement.
 - **Depends on.** The standard library. CNS is optional.
-- **Depended on by.** alpha, beta and delta each pin it by git commit (stated in section 4; not re-checked here).
+- **Depended on by.** alpha, beta, delta and SIGNET pin it at commit `7069e7f` in their `pyproject.toml`; Reporting pins an older commit, `6d62103`, in `compas/requirements.txt`; CNS's `chains/spine_run.py` imports it and CNS's `chains` workflow checks it out and runs it.
 - **Fail behavior.** Closed on bad config: unknown lock, empty or duplicate `required_keys`, bad `n` or unknown combination raise. A stale observation changes no state. State is in memory only, so a crash loses all lock state, and `evaluate` accepts any KeySet under any entity id (identity is the caller's). A lock that is already open reports no change when things get worse: when a second required Key appears on an open lock the result is `changed=False`, so a caller that reads `changed` as its escalation signal sees nothing new (EXECUTED 2026-11-17). Give each severity its own lock. Without `force=True`, a lock with `dwell_threshold` above 1 does not open on a first reading, and readings that alternate between present and absent never open it (EXECUTED 2026-11-17).
 
-Status: library, version 0.1.0, Apache-2.0. EXECUTED 2026-12-09 at `7069e7f` (main), Python 3.13, in a fresh environment: `pip install -e ".[dev]" && pytest` gives 179 passed, 2 skipped (the two need CNS). With the `cns` extra installed (CNS v4.4.0) and `ZETA_REQUIRE_CNS=1`, which is how CI's second job runs, 287 passed and none skipped. The earlier record, 2026-11-17 at `97f7899`, was 129 passed, 2 skipped and 237 passed. Not run: GitHub CI, Python 3.10 to 3.12.
+Status: library, version 0.1.0, Apache-2.0. EXECUTED 2026-12-09 at `7069e7f` (main), Python 3.13, in a fresh environment: `pip install -e ".[dev]" && pytest` gives 179 passed, 2 skipped (the two need CNS). With the `cns` extra installed (CNS v4.4.0) and `ZETA_REQUIRE_CNS=1`, which is how CI's second job runs, 287 passed and none skipped. The earlier record, 2026-11-17 at `97f7899`, was 129 passed, 2 skipped and 237 passed. GitHub CI run 48411007912 at `76ce1e3` (2026-12-09) shows the same counts on Python 3.10, 3.11, 3.12 and 3.13: 179 passed, 2 skipped in each `test` job and 287 passed in each `cns` job.
 
 ## Install, run and public API
 
@@ -35,9 +35,9 @@ CI (`.github/workflows/ci.yml`) has two jobs on Python 3.10, 3.11, 3.12 and 3.13
 α Alpha (Keys) → ζ Zeta (this repo) → β Beta (Decision) → δ Delta (custody)
 ```
 
-The order above is the design order. CNS's script `chains/spine_run.py` runs all four repos in this order (EXECUTED 2026-11-17: exit 0 against the four mains). observe-perceive's orchestrator does not call them.
+The order above is the design order. CNS's script `chains/spine_run.py` runs all four repos in this order (EXECUTED 2026-11-17: exit 0 against the four mains), and CNS's `chains` workflow runs it on a schedule (run 48386342936, 2026-12-09, succeeded). observe-perceive's orchestrator does not call them.
 
-Keys open Locks under declared `AND` / `OR` / `N_OF_M` combination, with per-lock dwell debounce, cooldown latch, and optional force-open. Orchestrator: [`observe-perceive`](https://github.com/wking53214/observe-perceive).
+Keys open Locks under declared `AND` / `OR` / `N_OF_M` combination, with per-lock dwell debounce, cooldown latch, and optional force-open. Run end to end by CNS's `chains/spine_run.py`; observe-perceive does not call zeta.
 
 ## 2. Full System Scope & Architectural Depth
 
@@ -49,7 +49,7 @@ Keys open Locks under declared `AND` / `OR` / `N_OF_M` combination, with per-loc
 | Dwell + cooldown | OBSERVE `EscalationPolicy.evaluate` | One shared regime per patient → N independent locks per entity. |
 | Force bypass | `CLINICAL_SAFETY_BYPASS` | Inline OR-gate → declarable `force=True`. |
 | Combination | PERCEIVE `ConsensusEngine` (AND-only) | AND / OR / N_OF_M. |
-| Deterministic time | PERCEIVE `GovernanceState` | Every transition takes an explicit `timestamp`. Never wall-clock. |
+| Deterministic time | observe-perceive `GovernanceState` (`perceive_consolidated.py`; not in the PERCEIVE repo) | Every transition takes an explicit `timestamp`. Never wall-clock. |
 
 ### Mechanics
 
@@ -78,7 +78,7 @@ zeta/cns_connector.py  the optional CNS connector (binding only; the one place t
 ## 3. What It Does NOT Do / Non-Goals
 
 - Does **not** detect Keys (α) or emit a Decision narrative (β).
-- Does **not** persist. In-memory only. Durability is the caller's job (δ / sentinel_os).
+- Does **not** persist. In-memory only. Durability is the caller's job; neither δ nor sentinel_os has code that persists zeta state today.
 - Does **not** issue authorization. An open lock is a boolean interlock, not a grant.
 - Does **not** implement pre-open refractory (`temporal_lock_hours`, minimum wait *before* opening). `lock_seconds` is post-open cooldown, the opposite polarity.
 - Does **not** represent "always-open" (`required_keys` must be non-empty) or categorical kill-switches (`OVERRIDE_CATEGORIES['allowed']`).
@@ -97,17 +97,17 @@ zeta/cns_connector.py  the optional CNS connector (binding only; the one place t
 | Incomplete PERCEIVE coverage | Numeric elapsed-time thresholds, always-open aggregate export, unconditional reject categories: **not representable**. |
 | No distributed consensus | Multi-region lock agreement does not exist. A second process has a different `LockStateStore`. |
 | No Raft/Paxos | Documented as a future epic, not present. |
-| Git consumers | α, β and δ depend on this via git URL, each pinned by commit in its own `pyproject.toml` (and each repo has a test that holds the pin). Moving a pin is a reviewed change. |
+| Git consumers | α, β, δ and SIGNET depend on this via git URL, each pinned by commit in its own `pyproject.toml` (α, β and δ each have a test that holds the pin, so moving their pin is a reviewed change). Reporting pins an older commit (`6d62103`) in `compas/requirements.txt`. CNS's `chains` workflow checks zeta out and runs it. |
 | Identity is the caller's | `KeySet` carries no entity, event or run, a `LockResult` carries the `entity_id` it was evaluated for (never an event or run), and `evaluate` accepts any KeySet under any `entity_id`: the subject, event and run are whatever the binder's context says. What zeta does record, natively, is **which KeySet a result was evaluated from**: `KeySet.fingerprint()` (SHA-256 over `min_confidence` and every Key's name, presence, confidence and reason, so two sets of readings that list the same present Keys differ) is set on every `LockResult` as `keyset_fingerprint` by `evaluate`, on every path. A fingerprint is a fact computed here, not a signature: it holds no key, so someone who controls the evaluation can still lie, and a result built by hand records none. `LockResult.keyset_fingerprint`, `stale` and `entity_id` are plain dataclass fields: any caller who builds a `LockResult` can set them to any value, so they are not evidence of who produced a result. `LockEvaluator.evaluate` (and `evaluate_all`, which calls it) sets `entity_id` to the id it was called with; a hand-built result leaves it `""`. Zeta therefore proves content identity of what it evaluated (this KeySet fingerprint, this entity_id, these reasons), not who produced a result, unless the operator plugs in a signer (next row). |
-| Signatures are opt-in and in-process | With a signer plugged in, every `LockResult` from `evaluate` carries a signature over all its other fields. With none (the default) results are unsigned exactly as before, and that setup is **unprotected**: anyone can build a `LockResult`. Even when signed, the signer runs in the same process as the evaluator, so any code there that can call it can sign a result it made up. A separate signer process is the next step. A `LockResult` has no time field, so a signature does not prove freshness; β binds time through the Decision and the prior lock-state digest. |
+| Signatures are opt-in; zeta calls the signer in its own process | With a signer plugged in, every `LockResult` from `evaluate` carries a signature over all its other fields. With none (the default) results are unsigned exactly as before, and that setup is **unprotected**: anyone can build a `LockResult`. Even when signed, zeta calls the signing callable inside the evaluator's process, so any code there that can call that callable can get a result it made up signed. The key behind the callable need not be in that process: CNS's `chains/spine_run.py` fills this slot (through beta's `DecisionEngine(lock_result_signer=...)`) with a SIGNET client from `chains/signet_live.py` that sends the bytes over a socket to SIGNET running as its own process; zeta itself ships no such signer. A `LockResult` has no time field, so a signature does not prove freshness; β binds time through the Decision and the prior lock-state digest. |
 
-Tests in `tests/`. Stdlib + pytest.
+Tests in `tests/` (16 files): evaluator, locks, keys, state, staleness, all-or-nothing rollback (`test_atomic.py`), threads and load, KeySet fingerprint, result `entity_id`, signing (including DELTA's rules), CNS binding and context, CNS independence, and domain-neutral vocabulary. Stdlib + pytest.
 
 ## 5. Core Invariants & Guarantees
 
 - Fail-closed: unknown lock, empty `required_keys`, duplicate keys, illegal `n`, unknown combination → raise.
 - Unevaluated locks are not "closed"; they are unknown. β treats unknown as non-matching.
-- Determinism: same `(entity, keys, lock, timestamp, prior state)` → same `LockResult`.
+- Determinism: same `(entity, keys, lock, timestamp, prior state)` → same `LockResult`. The `signature` field is whatever the operator's signer returns, so it repeats only when that signer is deterministic.
 - Snapshot isolation: `snapshot()` is a per-object copy of `LockState` objects made with `dataclasses.replace` (not a deep copy); that is enough because every `LockState` field is an immutable value.
 - Duplicate `required_keys` rejected so N_OF_M cannot be double-counted.
 
@@ -142,9 +142,18 @@ Ed25519 private key's `sign`, a KMS wrapper). Checking is the same: `verify_lock
 result.signature, verify)` with the operator's `verify` callable.
 
 ```python
-evaluator = LockEvaluator(registry, signer=private_key.sign)   # signer=None (default): nothing signed, nothing changes
-result = evaluator.evaluate("entity_1", keys, "hazard_lock", now)
-zeta.verify_lock_result_signature(result, result.signature, verify)   # True only for an untouched, signed result
+import hashlib, hmac, os
+from datetime import datetime
+from zeta import LockEvaluator, verify_lock_result_signature
+
+# registry and keys as in section 6. A toy HMAC signer, for illustration only, not for production:
+secret = os.urandom(32)
+sign = lambda data: hmac.new(secret, data, hashlib.sha256).digest()
+verify = lambda data, signature: hmac.compare_digest(sign(data), signature)
+
+evaluator = LockEvaluator(registry, signer=sign)   # signer=None (default): nothing signed, nothing changes
+result = evaluator.evaluate("entity_1", keys, "hazard_lock", datetime.now())
+verify_lock_result_signature(result, result.signature, verify)   # True only for an untouched, signed result
 ```
 
 What is signed: a domain label `zeta-lock-result-signature/1` and a newline, then `schema` (`zeta-lock-result/1`)
@@ -159,9 +168,10 @@ Fail closed: a signer that raises or returns anything but non-empty `bytes` rais
 
 Limits, plainly:
 
-- **In-process forgery.** The signer is code in the same program. Anything that can call it can sign a lock result
-  that no evaluation produced. A signature proves who held the signer, not that the evaluation was honest. The next
-  step is a separate signer process that evaluates (or re-checks) before it signs.
+- **In-process forgery.** The signing callable is code in the same program, even when the key it uses is held elsewhere. Anything that can call it can sign a lock result
+  that no evaluation produced. A signature proves who held the signer, not that the evaluation was honest. CNS's
+  `chains/spine_run.py` already signs through SIGNET in a separate process, which keeps the key out of this program,
+  but SIGNET does not re-check the evaluation before it signs; such a signer does not exist yet.
 - **No signer, no protection.** With `signer=None` results are unsigned and anyone can build one. β refuses unsigned
   or badly signed results only when a checker is plugged into it.
 - **No freshness.** `LockResult` carries no time, so an old signed result for the same entity and KeySet verifies
@@ -186,7 +196,7 @@ Limits, plainly:
 Who runs this order: CNS's script `chains/spine_run.py`, not observe-perceive's orchestrator (see section 1 for the evidence).
 
 Downstream: [`interconnected_beta`](https://github.com/wking53214/interconnected_beta).  
-Source of extraction: OBSERVE `observe_consolidated.py`, PERCEIVE `perceive_consolidated.py`.  
+Source of extraction: OBSERVE `observe_consolidated.py`, PERCEIVE `perceive_consolidated.py`; `GovernanceState` from observe-perceive `perceive_consolidated.py`.  
 Custody of lock snapshots: not implemented here; intended consumer is δ / sentinel_os.
 
 ## Optional CNS connection
@@ -197,8 +207,8 @@ It makes zeta's outputs **bindable** to a verdict in CNS's shared gate contract 
 
 | Output | Bound content | Default subject |
 |---|---|---|
-| `LockResult` | `lock_id`, `open`, `changed`, `forced`, `reasons` (in the order written) | `zeta.lock_result` |
-| `LockStateStore.snapshot(entity_id)` | every field of every `LockState`, keyed by `lock_id` (listing order cannot change the digest); times as `isoformat()` | `zeta.lock_snapshot` |
+| `LockResult` | `entity_id` (the `entity_id=` argument or the context's, else null), `lock_id`, `open`, `changed`, `forced`, `reasons` (in the order written); `stale: true` only when stale; under a context also `context`, `keyset_digest` and `keyset_fingerprint` | `zeta.lock_result` |
+| `LockStateStore.snapshot(entity_id)` | `entity_id`, and every field of every `LockState` except `last_observed_at`, keyed by `lock_id` (listing order cannot change the digest); times as `isoformat()`; under a context also `context` | `zeta.lock_snapshot` |
 
 `lock_result_digest`, `snapshot_digest` and `binds(verdict, output)` are the whole surface; `lock_result_content` and `snapshot_content` return the plain content (no CNS needed). `binds` is true only for a verdict that names exactly that output (the subject and its digest), and false for an unbound one or one that names another output. It compares what a verdict names and does not check who made it: a `GateResult` typed by hand with the right subject and digest binds too (EXECUTED 2026-11-17), so `binds` alone is not evidence that any gate judged the output. Under a `context=`, a `LockResult` whose non-empty `entity_id` differs from the context's `entity_id` raises `ValueError` naming both; a legacy result with an empty `entity_id` is still accepted and takes the context's entity. Without a context, pass `entity_id=` to bind the entity.
 
