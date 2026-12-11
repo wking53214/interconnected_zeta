@@ -9,9 +9,12 @@ label of the form ``<repo>-<object>-signature/<version>`` plus a newline, then t
 (sorted keys, no spaces, ``ensure_ascii``, no NaN), with every string checked as strict UTF-8 first.
 ``tests/test_signing.py`` holds this copy to those rules.
 
-Limit, said plainly: the key lives with whatever code runs the evaluator. Code in the same process that can call the
-signer can sign a lock result it made up. A signature proves the holder of the signing callable produced these exact
-fields; it does not prove the evaluation was honest. A separate signer process is the next step.
+Limit, said plainly: zeta calls the signing callable inside the evaluator's process. Code in that process that can call
+it can get a lock result it made up signed, even when the key behind the callable is held elsewhere. A signature proves
+the holder of the signing callable produced these exact fields; it does not prove the evaluation was honest. The key can
+already be kept in a separate process: the slot takes a SIGNET client's signing callable, which sends the bytes to
+SIGNET running as its own process, and SIGNET holds the key. What does not exist yet is a signer that re-checks the
+evaluation before it signs.
 """
 import json
 from collections.abc import Callable
